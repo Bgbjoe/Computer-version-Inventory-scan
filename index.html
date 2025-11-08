@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Inventory Barcode Scanner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      color-scheme: light dark;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0f172a;
+      color: #e5e7eb;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 700px;
+      width: 100%;
+      padding: 1.5rem;
+      box-sizing: border-box;
+    }
+
+    .card {
+      background: #020617;
+      border-radius: 1rem;
+      padding: 1.25rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin: 0 0 0.5rem;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      margin: 1.25rem 0 0.5rem;
+    }
+
+    p {
+      margin: 0.25rem 0 0.75rem;
+      color: #9ca3af;
+      font-size: 0.9rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.75rem 0;
+    }
+
+    button {
+      border-radius: 9999px;
+      padding: 0.55rem 1.1rem;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: #22c55e;
+      color: #022c22;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.1s ease;
+    }
+
+    button.secondary {
+      background: #0f172a;
+      color: #e5e7eb;
+      border: 1px solid #4b5563;
+    }
+
+    button.danger {
+      background: #ef4444;
+      color: #f9fafb;
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    button:not(:disabled):active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: none;
+    }
+
+    #videoContainer {
+      margin-top: 0.5rem;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid #1f2937;
+      position: relative;
+    }
+
+    #video {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      background: black;
+    }
+
+    #status {
+      margin-top: 0.4rem;
+      font-size: 0.85rem;
+      color: #a5b4fc;
+    }
+
+    form {
+      margin-top: 1rem;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input, select {
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.6rem;
+      border: 1px solid #4b5563;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 0.95rem;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid #22c55e;
+      outline-offset: 1px;
+      border-color: #22c55e;
+    }
+
+    .inline-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 0.75rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    thead {
+      background: #020617;
+    }
+
+    th, td {
+      padding: 0.4rem 0.5rem;
+      text-align: left;
+      border-bottom: 1px solid #1f2937;
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #020617;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-top: 0.4rem;
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 480px) {
+      .card {
+        padding: 1rem;
+      }
+
+      h1 {
+        font-size: 1.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Inventory Barcode Scanner</h1>
+      <p>Scan a barcode, then enter quantity, location, and UOM. Works on iPhone in Safari.</p>
+
+      <div class="chips">
+        <span>📦 Shelf counts</span>
+        <span>🏥 Supply rooms</span>
+        <span>📄 CSV & Google Sheets</span>
+      </div>
+
+      <div class="controls">
+        <button id="startScan">Start Scan</button>
+        <button id="stopScan" class="secondary" disabled>Stop Scan</button>
+      </div>
+
+      <div id="videoContainer" class="hidden">
+        <video id="video" playsinline></video>
+      </div>
+      <div id="status"></div>
+
+      <form id="itemForm" class="hidden">
+        <h2>Item details</h2>
+        <p>Confirm the scanned barcode and fill in amount, location, and UOM.</p>
+
+        <div class="field-group">
+          <label for="barcode">Barcode</label>
+          <input id="barcode" type="text" readonly />
+        </div>
+
+        <div class="inline-fields">
+          <div class="field-group">
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" min="0" step="1" inputmode="numeric" required />
+          </div>
+
+          <div class="field-group">
+            <label for="location">Location</label>
+            <input id="location" type="text" placeholder="e.g. OR Core, C-Arm closet" required />
+          </div>
+
+          <div class="field-group">
+            <label for="uom">UOM</label>
+            <input id="uom" type="text" placeholder="EA, BOX, CASE..." required />
+          </div>
+        </div>
+
+        <div class="controls">
+          <button type="submit">Add to list</button>
+        </div>
+      </form>
+
+      <section id="itemsSection" class="hidden">
+        <h2>Scanned items</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Barcode</th>
+              <th>Amount</th>
+              <th>Location</th>
+              <th>UOM</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+
+        <div class="controls" style="margin-top: 0.75rem;">
+          <button id="downloadCsv" class="secondary" disabled>Download CSV</button>
+          <button id="sendToSheets" class="secondary" disabled>Send to Google Sheets</button>
+          <button id="clearList" class="danger" disabled>Clear list</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ZXing barcode library from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js"></script>
+
+  <script>
+    // ======= CONFIGURE THIS WITH YOUR WEB APP URL =======
+    const SHEETS_WEBAPP_URL = "PASTE_YOUR_WEBAPP_URL_HERE";
+    // ====================================================
+
+    const startScanBtn = document.getElementById("startScan");
+    const stopScanBtn = document.getElementById("stopScan");
+    const video = document.getElementById("video");
+    const videoContainer = document.getElementById("videoContainer");
+    const statusEl = document.getElementById("status");
+
+    const form = document.getElementById("itemForm");
+    const barcodeInput = document.getElementById("barcode");
+    const amountInput = document.getElementById("amount");
+    const locationInput = document.getElementById("location");
+    const uomInput = document.getElementById("uom");
+
+    const itemsSection = document.getElementById("itemsSection");
+    const itemsBody = document.getElementById("itemsBody");
+    const downloadCsvBtn = document.getElementById("downloadCsv");
+    const sendToSheetsBtn = document.getElementById("sendToSheets");
+    const clearListBtn = document.getElementById("clearList");
+
+    let codeReader = null;
+    let controls = null;
+    let items = [];
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message || "";
+      statusEl.style.color = isError ? "#fecaca" : "#a5b4fc";
+    }
+
+    function showVideo(show) {
+      if (show) {
+        videoContainer.classList.remove("hidden");
+      } else {
+        videoContainer.classList.add("hidden");
+      }
+    }
+
+    function showForm(show) {
+      if (show) {
+        form.classList.remove("hidden");
+      } else {
+        form.classList.add("hidden");
+      }
+    }
+
+    function showItemsSection(show) {
+      if (show) {
+        itemsSection.classList.remove("hidden");
+      } else {
+        itemsSection.classList.add("hidden");
+      }
+    }
+
+    async function startScanning() {
+      try {
+        if (!ZXing || !ZXing.BrowserMultiFormatReader) {
+          setStatus("Barcode library failed to load. Check your internet connection.", true);
+          return;
+        }
+
+        codeReader = new ZXing.BrowserMultiFormatReader();
+
+        startScanBtn.disabled = true;
+        stopScanBtn.disabled = false;
+        showVideo(true);
+        setStatus("Initializing camera...");
+
+        const devices = await codeReader.listVideoInputDevices();
+        if (!devices || devices.length === 0) {
+          setStatus("No camera found. Check camera permissions.", true);
+          startScanBtn.disabled = false;
+          stopScanBtn.disabled = true;
+          showVideo(false);
+          return;
+        }
+
+        let selectedDeviceId = devices[0].deviceId;
+        const backCam = devices.find(d =>
+          /back|rear|environment/i.test(d.label)
+        );
+        if (backCam) {
+          selectedDeviceId = backCam.deviceId;
+        }
+
+        controls = await codeReader.decodeFromVideoDevice(
+          selectedDeviceId,
+          video,
+          (result, err, _controls) => {
+            if (result) {
+              const text = result.getText();
+              handleBarcodeFound(text);
+            } else if (err && !(err instanceof ZXing.NotFoundException)) {
+              console.warn(err);
+            }
+          }
+        );
+
+        setStatus("Point the camera at a barcode…");
+      } catch (e) {
+        console.error(e);
+        setStatus("Error starting scan: " + e.message, true);
+        stopScanning();
+      }
+    }
+
+    function stopScanning() {
+      try {
+        if (controls) {
+          controls.stop();
+          controls = null;
+        }
+        if (codeReader) {
+          codeReader.reset();
+          codeReader = null;
+        }
+      } catch (e) {
+        console.warn("Error stopping scanner", e);
+      }
+
+      startScanBtn.disabled = false;
+      stopScanBtn.disabled = true;
+      showVideo(false);
+    }
+
+    function handleBarcodeFound(value) {
+      stopScanning();
+      setStatus("Barcode found: " + value);
+
+      barcodeInput.value = value;
+      amountInput.value = "";
+      locationInput.value = "";
+      if (!uomInput.value) {
+        uomInput.value = "EA";
+      }
+
+      showForm(true);
+      amountInput.focus();
+    }
+
+    function addItem(item) {
+      items.push(item);
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${item.barcode}</td>
+        <td>${item.amount}</td>
+        <td>${item.location}</td>
+        <td>${item.uom}</td>
+        <td>${item.timestamp}</td>
+      `;
+      itemsBody.appendChild(tr);
+
+      showItemsSection(true);
+      const disabled = items.length === 0;
+      downloadCsvBtn.disabled = disabled;
+      sendToSheetsBtn.disabled = disabled;
+      clearListBtn.disabled = disabled;
+    }
+
+    function toCsvRow(values) {
+      return values
+        .map(v => {
+          const val = String(v ?? "");
+          if (val.includes('"') || val.includes(",") || val.includes("\n")) {
+            return '"' + val.replace(/"/g, '""') + '"';
+          }
+          return val;
+        })
+        .join(",");
+    }
+
+    function downloadCsv() {
+      if (!items.length) return;
+
+      const header = ["Barcode", "Amount", "Location", "UOM", "Timestamp"];
+      const lines = [toCsvRow(header)];
+
+      items.forEach(item => {
+        lines.push(
+          toCsvRow([
+            item.barcode,
+            item.amount,
+            item.location,
+            item.uom,
+            item.timestamp
+          ])
+        );
+      });
+
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "inventory-scan.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    async function sendToSheets() {
+      if (!items.length) return;
+
+      if (!SHEETS_WEBAPP_URL || SHEETS_WEBAPP_URL.includes("PASTE_YOUR_WEBAPP_URL_HERE")) {
+        alert("Please configure your Google Sheets web app URL in the code first.");
+        return;
+      }
+
+      try {
+        setStatus("Sending to Google Sheets...");
+        sendToSheetsBtn.disabled = true;
+
+        const res = await fetch(SHEETS_WEBAPP_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ items })
+        });
+
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (e) {
+          // ignore JSON parse errors, treat as success if 200
+        }
+
+        if (data.status && data.status !== "ok") {
+          throw new Error(data.message || "Sheets error");
+        }
+
+        setStatus("Sent to Google Sheets (" + (data.inserted || items.length) + " rows).");
+      } catch (e) {
+        console.error(e);
+        setStatus("Error sending to Google Sheets: " + e.message, true);
+      } finally {
+        sendToSheetsBtn.disabled = false;
+      }
+    }
+
+    function clearItems() {
+      if (!items.length) return;
+      if (!confirm("Clear all scanned items?")) return;
+
+      items = [];
+      itemsBody.innerHTML = "";
+      downloadCsvBtn.disabled = true;
+      sendToSheetsBtn.disabled = true;
+      clearListBtn.disabled = true;
+      showItemsSection(false);
+    }
+
+    // Event listeners
+    startScanBtn.addEventListener("click", () => {
+      showForm(false);
+      startScanning();
+    });
+
+    stopScanBtn.addEventListener("click", () => {
+      stopScanning();
+      setStatus("Scan stopped.");
+    });
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      if (!barcodeInput.value) {
+        alert("No barcode value.");
+        return;
+      }
+      if (!amountInput.value || !locationInput.value || !uomInput.value) {
+        alert("Please fill in amount, location, and UOM.");
+        return;
+      }
+
+      const now = new Date();
+      const timestamp = now.toLocaleString();
+
+      addItem({
+        barcode: barcodeInput.value,
+        amount: amountInput.value,
+        location: locationInput.value,
+        uom: uomInput.value,
+        timestamp
+      });
+
+      // Ready for next scan
+      showForm(false);
+      setStatus("Item saved. Tap 'Start Scan' for the next item.");
+      startScanBtn.disabled = false;
+    });
+
+    downloadCsvBtn.addEventListener("click", downloadCsv);
+    sendToSheetsBtn.addEventListener("click", sendToSheets);
+    clearListBtn.addEventListener("click", clearItems);
+
+    // Clean up camera if user leaves page
+    window.addEventListener("beforeunload", () => {
+      stopScanning();
+    });
+  </script>
+</body>
+</html>
